@@ -276,6 +276,45 @@ function chkTxt(ans){const v=document.getElementById('ginp').value.trim().toLowe
 function chkOpt(b,p,c){document.querySelectorAll('.opt').forEach(x=>x.disabled=true);const fb=document.getElementById('gfb');if(p===c){b.classList.add('ok');fb.style.color='var(--ok)';fb.textContent='✅ Верно!';rec(true);}else{b.classList.add('err');fb.style.color='var(--err)';fb.textContent='❌ Ответ: '+c;rec(false);}setTimeout(()=>{gIdx++;nextQ();},1100);}
 function pickP(s,b){if(s==='l'){if(pL)pL.classList.remove('sel');pL=b;b.classList.add('sel');}else{if(pR)pR.classList.remove('sel');pR=b;b.classList.add('sel');}if(pL&&pR){const fb=document.getElementById('gfb');if(pL.dataset.k===pR.dataset.k){pL.className='pitem done';pR.className='pitem done';pL=null;pR=null;mCnt++;rec(true);if(mCnt>=Math.min(4,gPool.length)){fb.style.color='var(--ok)';fb.textContent='🎉 Готово!';setTimeout(runGame,1000);}}else{fb.style.color='var(--err)';fb.textContent='❌ Не совпало';rec(false);const a=pL,c=pR;pL=null;pR=null;setTimeout(()=>{a.classList.remove('sel');c.classList.remove('sel');fb.textContent='';},500);}}}
 ui();renderFolders();
+ async function autoMagic(){
+  const en=document.getElementById('c-en').value.trim().toLowerCase().replace(/^to\s+/,'');
+  const ru=document.getElementById('c-ru').value.trim().toLowerCase();
+  const btn=document.getElementById('b-mag');
+  if(!en)return alert('Сначала напишите слово на английском!');
+
+  btn.textContent='⏳ Ищу реальные фото и ассоциации...';
+  btn.disabled=true;
+
+  try{
+    const wUrl=`https://wikipedia.org{encodeURIComponent(en)}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=400&format=json&origin=*`;
+    const rUrl=`https://datamuse.com{encodeURIComponent(en)}&max=6`;
+    const [wRes,rRes]=await Promise.all([fetch(wUrl).then(r=>r.json()),fetch(rUrl).then(r=>r.json())]);
+
+    const pages=Object.values(wRes?.query?.pages||{});
+    const imgs=pages.map(p=>p.thumbnail?.source).filter(u=>u&&!u.endsWith('.svg')).slice(0,4);
+    const relWords=(rRes||[]).map(x=>x.word).filter(w=>w!==en&&!w.includes(' ')).slice(0,4);
+
+    if(!document.getElementById('c-asc').value.trim()){
+      document.getElementById('c-asc').value=relWords.length?relWords.join(', '):(ru||en);
+    }
+
+    if(imgs.length){
+      tmpImg=imgs;
+      document.getElementById('c-prev').innerHTML=tmpImg.map(s=>`<img src="${s}">`).join('');
+    }else{
+      throw new Error('no imgs');
+    }
+  }catch(e){
+    const cols=['#2563eb','#059669','#d97706','#db2777'];
+    const ws=(document.getElementById('c-asc').value||ru||en).split(',').map(s=>s.trim()).filter(Boolean);
+    while(ws.length<4)ws.push(ru||en);
+    tmpImg=ws.slice(0,4).map((w,i)=>`BOX|${cols[i]}|🖼️|${w}`);
+    document.getElementById('c-prev').innerHTML=tmpImg.map(s=>{const p=s.split('|');return `<div style="background:${p.at(1)};border-radius:8px;height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700"><span style="font-size:20px">${p.at(2)}</span>${p.at(3)}</div>`;}).join('');
+  }finally{
+    btn.textContent='✨ Подобрать яркие ассоциации и фото';
+    btn.disabled=false;
+  }
+}
 </script>
 </body>
 </html>
