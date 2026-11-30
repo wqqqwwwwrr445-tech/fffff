@@ -282,32 +282,51 @@ ui();renderFolders();
   const btn=document.getElementById('b-mag');
   if(!en)return alert('Сначала напишите слово на английском!');
 
-  btn.textContent='⏳ Ищу реальные фото и ассоциации...';
+  btn.textContent='⏳ Подбираю фото и ассоциации...';
   btn.disabled=true;
 
   try{
-    const wUrl=`https://wikipedia.org{encodeURIComponent(en)}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=400&format=json&origin=*`;
-    const rUrl=`https://datamuse.com{encodeURIComponent(en)}&max=6`;
-    const [wRes,rRes]=await Promise.all([fetch(wUrl).then(r=>r.json()),fetch(rUrl).then(r=>r.json())]);
+    const imgUrl=`https://wikimedia.org{encodeURIComponent(en)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*`;
+    const relUrl=`https://datamuse.com{encodeURIComponent(en)}&max=8`;
 
-    const pages=Object.values(wRes?.query?.pages||{});
-    const imgs=pages.map(p=>p.thumbnail?.source).filter(u=>u&&!u.endsWith('.svg')).slice(0,4);
-    const relWords=(rRes||[]).map(x=>x.word).filter(w=>w!==en&&!w.includes(' ')).slice(0,4);
+    const [imgRes,relRes]=await Promise.all([
+      fetch(imgUrl).then(r=>r.json()),
+      fetch(relUrl).then(r=>r.json())
+    ]);
 
-    if(!document.getElementById('c-asc').value.trim()){
-      document.getElementById('c-asc').value=relWords.length?relWords.join(', '):(ru||en);
+    const pages=Object.values(imgRes?.query?.pages||{});
+    const imgs=pages.map(p=>p.imageinfo?.at(0)?.thumburl||p.imageinfo?.at(0)?.url)
+      .filter(u=>u&&/\.(jpe?g|png|webp)/i.test(u)).slice(0,4);
+
+    const enWords=(relRes||[]).map(x=>x.word)
+      .filter(w=>w&&w!==en&&!w.includes(' ')&&!/[^a-z]/i.test(w)).slice(0,4);
+
+    let ruWords=enWords;
+    if(enWords.length){
+      try{
+        const trUrl=`https://translated.net{encodeURIComponent(enWords.join(', '))}&langpair=en|ru`;
+        const trRes=await fetch(trUrl).then(r=>r.json());
+        const txt=trRes?.responseData?.translatedText||'';
+        if(txt&&!txt.includes('MYMEMORY')){
+          ruWords=txt.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
+        }
+      }catch(_){}
     }
+
+    document.getElementById('c-asc').value=ruWords.length?ruWords.join(', '):'образ, пример, связь, смысл';
 
     if(imgs.length){
       tmpImg=imgs;
       document.getElementById('c-prev').innerHTML=tmpImg.map(s=>`<img src="${s}">`).join('');
     }else{
-      throw new Error('no imgs');
+      throw new Error('no_imgs');
     }
   }catch(e){
     const cols=['#2563eb','#059669','#d97706','#db2777'];
-    const ws=(document.getElementById('c-asc').value||ru||en).split(',').map(s=>s.trim()).filter(Boolean);
-    while(ws.length<4)ws.push(ru||en);
+    const asc=document.getElementById('c-asc').value||'образ, пример, связь, смысл';
+    document.getElementById('c-asc').value=asc;
+    const ws=asc.split(',').map(s=>s.trim()).filter(Boolean);
+    while(ws.length<4)ws.push('ассоциация');
     tmpImg=ws.slice(0,4).map((w,i)=>`BOX|${cols[i]}|🖼️|${w}`);
     document.getElementById('c-prev').innerHTML=tmpImg.map(s=>{const p=s.split('|');return `<div style="background:${p.at(1)};border-radius:8px;height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700"><span style="font-size:20px">${p.at(2)}</span>${p.at(3)}</div>`;}).join('');
   }finally{
@@ -315,6 +334,7 @@ ui();renderFolders();
     btn.disabled=false;
   }
 }
+
 </script>
 </body>
 </html>
